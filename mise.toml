@@ -2,7 +2,7 @@
 [tools]
 go = "1.27.5"
 java = "temurin-21.0.7+6.0.LTS"
-goreleaser = "2.20.5"
+goreleaser = "2.20.6"
 svu = "3.3.0"
 "pipx:fdroidserver" = "2.4.5"
 
