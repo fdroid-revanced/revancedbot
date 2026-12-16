@@ -1,7 +1,7 @@
 package cli
 
 import (
-	"github.com/lucasew/workspaced/pkg/logging"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/spf13/cobra"
 )
 

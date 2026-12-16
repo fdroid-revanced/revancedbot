@@ -15,7 +15,7 @@ import (
 
 	"github.com/google/go-github/v69/github"
 	_ "github.com/lucasew/revancedbot/internal/drivers"
-	"github.com/lucasew/workspaced/pkg/logging"
+	"github.com/lucasew/revancedbot/internal/logging"
 )
 
 func TestFetchPatches_FromMirror(t *testing.T) {

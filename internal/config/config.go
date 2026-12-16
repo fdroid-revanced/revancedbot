@@ -24,7 +24,7 @@ type Config struct {
 	BrowserCDPURL   string
 	LogLevel        string
 
-	// Optional pool overrides. Zero means "use workspaced DefaultLimits for that pool".
+	// Optional pool overrides. Zero means "use lewkit DefaultLimits for that pool".
 	PoolIO       int
 	PoolCPU      int
 	PoolInternet int
@@ -124,7 +124,7 @@ func LoadFromRepo(repo, cacheFlag, cfgFile string) (*Config, error) {
 		RepoURL         string   `mapstructure:"repo_url"`
 		RepoDescription string   `mapstructure:"repo_description"`
 		Downloaders     []string `mapstructure:"downloaders"`
-		// Optional; omit or 0 → workspaced DefaultLimits for that pool.
+		// Optional; omit or 0 → lewkit DefaultLimits for that pool.
 		PoolIO       int    `mapstructure:"pool_io"`
 		PoolCPU      int    `mapstructure:"pool_cpu"`
 		PoolInternet int    `mapstructure:"pool_internet"`

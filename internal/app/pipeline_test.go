@@ -14,9 +14,9 @@ import (
 
 	"github.com/lucasew/revancedbot/internal/config"
 	"github.com/lucasew/revancedbot/internal/download"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/revanced"
 	"github.com/lucasew/revancedbot/internal/workspace"
-	"github.com/lucasew/workspaced/pkg/logging"
 )
 
 func TestRequirePatchedPackageID(t *testing.T) {

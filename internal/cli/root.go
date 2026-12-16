@@ -7,11 +7,14 @@ import (
 	"os"
 	"sync"
 
+	lewlog "github.com/lewtec/lewkit/x/logging"
+	"github.com/lewtec/lewkit/x/taskgroup"
+	"github.com/lewtec/lewkit/x/taskgroup/progress"
+	"github.com/lucasew/revancedbot/internal/afterwait"
 	"github.com/lucasew/revancedbot/internal/app"
 	"github.com/lucasew/revancedbot/internal/config"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/version"
-	"github.com/lucasew/workspaced/pkg/logging"
-	"github.com/lucasew/workspaced/pkg/taskgroup"
 	"github.com/spf13/cobra"
 )
 
@@ -19,8 +22,9 @@ var (
 	cfgFile   string
 	cacheFlag string
 
-	sessionMu sync.Mutex
-	session   *taskgroup.Session
+	sessionMu  sync.Mutex
+	session    *taskgroup.Session
+	sessionCtx context.Context
 )
 
 // NewRoot builds the revancedbot command tree.
@@ -39,9 +43,15 @@ func NewRoot() *cobra.Command {
 			if err := installLogLevel(cmd, cfg.LogLevelOrDefault()); err != nil {
 				return err
 			}
-			sess, ctx := taskgroup.Enter(cmd.Context(), limitsFromConfig(cfg))
+			baseCtx := cmd.Context()
+			if baseCtx == nil {
+				baseCtx = context.Background()
+			}
+			baseCtx = afterwait.With(baseCtx)
+			sess, ctx := taskgroup.New(baseCtx, limitsFromConfig(cfg))
 			sessionMu.Lock()
 			session = sess
+			sessionCtx = ctx
 			sessionMu.Unlock()
 			cmd.SetContext(ctx)
 			return nil
@@ -66,6 +76,7 @@ func NewRoot() *cobra.Command {
 		newRunCmd(),
 		newSmokeCmd(),
 	)
+	wrapRunE(root)
 	return root
 }
 
@@ -107,7 +118,7 @@ func installLogLevel(cmd *cobra.Command, name string) error {
 	if err != nil {
 		return err
 	}
-	h := logging.NewPlainHandler(os.Stderr, &slog.HandlerOptions{Level: level})
+	h := lewlog.NewHandler(os.Stderr, &slog.HandlerOptions{Level: level})
 	logger := slog.New(h)
 	// Keep slog.Default in sync so any leftover stdlib slog calls match.
 	slog.SetDefault(logger)
@@ -121,7 +132,7 @@ func installLogLevel(cmd *cobra.Command, name string) error {
 	return nil
 }
 
-// limitsFromConfig returns workspaced DefaultLimits with a tighter Internet cap,
+// limitsFromConfig returns lewkit DefaultLimits with a tighter Internet cap,
 // optionally overridden by pool_* in REPO/revancedbot.yaml when present.
 //
 // Map pool trick: child tasks use PoolKind; Control is unlimited, Internet/IO/CPU
@@ -132,7 +143,7 @@ func installLogLevel(cmd *cobra.Command, name string) error {
 // you can deadlock (parent holds a slot, child HTTP wants another).
 func limitsFromConfig(cfg *config.Config) taskgroup.Limits {
 	limits := taskgroup.DefaultLimits()
-	// Prefer fewer parallel store scrapes (403/429). workspaced default is 4.
+	// Prefer fewer parallel store scrapes (403/429). lewkit default is 4.
 	limits.Internet = 2
 	if cfg == nil {
 		return limits
@@ -149,18 +160,48 @@ func limitsFromConfig(cfg *config.Config) taskgroup.Limits {
 	return limits
 }
 
-// CloseSession tears down the taskgroup Session (TUI + stderr overlay).
-// Cobra skips PersistentPostRun when RunE fails, so main must call this
-// after Execute as well. Idempotent.
+// CloseSession waits for the taskgroup Session and runs after-wait hooks.
+// The progress TUI is owned by progress.Run around each RunE. Cobra skips
+// PersistentPostRun when RunE fails, so main must call this after Execute as
+// well. Idempotent.
 func CloseSession() error {
 	sessionMu.Lock()
 	sess := session
+	sctx := sessionCtx
 	session = nil
+	sessionCtx = nil
 	sessionMu.Unlock()
+	var err error
 	if sess != nil {
-		return sess.Close()
+		err = sess.Wait()
 	}
-	return nil
+	if sctx != nil {
+		if hookErr := afterwait.Run(sctx); err == nil {
+			err = hookErr
+		}
+	}
+	return err
+}
+
+// wrapRunE runs each command's RunE under the shared taskgroup progress view.
+// The view stays lazy: commands that schedule no task never take over the tty.
+func wrapRunE(cmd *cobra.Command) {
+	if cmd.RunE != nil {
+		run := cmd.RunE
+		cmd.RunE = func(c *cobra.Command, args []string) error {
+			sess := taskgroup.FromContext(c.Context())
+			if sess == nil {
+				return run(c, args)
+			}
+			return progress.Run(sess, c.Context(), func(ctx context.Context) error {
+				c.SetContext(ctx)
+				return run(c, args)
+			})
+		}
+	}
+	for _, child := range cmd.Commands() {
+		wrapRunE(child)
+	}
 }
 
 type loadOpts struct {

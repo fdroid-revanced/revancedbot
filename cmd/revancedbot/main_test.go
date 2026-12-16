@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	lewlog "github.com/lewtec/lewkit/x/logging"
 	"github.com/lucasew/revancedbot/internal/cli"
-	"github.com/lucasew/workspaced/pkg/logging"
 )
 
 func TestInstallLog_plainHandlerBeforeExecute(t *testing.T) {
@@ -31,8 +31,8 @@ func TestInstallLog_plainHandlerBeforeExecute(t *testing.T) {
 	})
 
 	installLog()
-	if _, ok := slog.Default().Handler().(*logging.PlainHandler); !ok {
-		t.Fatalf("handler %T, want *logging.PlainHandler", slog.Default().Handler())
+	if _, ok := slog.Default().Handler().(*lewlog.Handler); !ok {
+		t.Fatalf("handler %T, want *lewlog.Handler", slog.Default().Handler())
 	}
 
 	root := cli.NewRoot()

@@ -1,4 +1,4 @@
-// Package netx wraps workspaced httpclient/fetchurl for revancedbot.
+// Package netx wraps lewkit httpclient/fetchurl for revancedbot.
 package netx
 
 import (
@@ -7,9 +7,9 @@ import (
 	"net/http/cookiejar"
 	"time"
 
-	"github.com/lucasew/workspaced/pkg/driver"
-	"github.com/lucasew/workspaced/pkg/driver/httpclient"
-	"github.com/lucasew/workspaced/pkg/logging"
+	"github.com/lewtec/lewkit/x/driver"
+	"github.com/lewtec/lewkit/x/driver/httpclient"
+	"github.com/lucasew/revancedbot/internal/logging"
 )
 
 // WithLabel sets a human-readable progress task name for HTTP work under ctx.
@@ -17,7 +17,7 @@ func WithLabel(ctx context.Context, label string) context.Context {
 	return httpclient.WithTaskLabel(ctx, label)
 }
 
-// Client returns a progress-aware HTTP client (workspaced httpclient driver when
+// Client returns a progress-aware HTTP client (lewkit httpclient driver when
 // registered; otherwise DefaultTransport + WithProgress).
 func Client(ctx context.Context) *http.Client {
 	return buildClient(ctx, false)

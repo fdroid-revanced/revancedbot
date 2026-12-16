@@ -6,9 +6,9 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/lucasew/workspaced/pkg/driver"
-	"github.com/lucasew/workspaced/pkg/driver/fetchurl"
-	"github.com/lucasew/workspaced/pkg/logging"
+	"github.com/lewtec/lewkit/x/driver"
+	"github.com/lewtec/lewkit/x/driver/fetchurl"
+	"github.com/lucasew/revancedbot/internal/logging"
 
 	"github.com/lucasew/revancedbot/internal/osx"
 )

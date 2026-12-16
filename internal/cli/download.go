@@ -4,12 +4,12 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/lewtec/lewkit/x/taskgroup"
 	"github.com/lucasew/revancedbot/internal/app"
 	"github.com/lucasew/revancedbot/internal/download"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/osx"
 	"github.com/lucasew/revancedbot/internal/workspace"
-	"github.com/lucasew/workspaced/pkg/logging"
-	"github.com/lucasew/workspaced/pkg/taskgroup"
 	"github.com/spf13/cobra"
 )
 

@@ -15,9 +15,9 @@ import (
 	"github.com/lucasew/revancedbot/internal/config"
 	_ "github.com/lucasew/revancedbot/internal/drivers"
 	"github.com/lucasew/revancedbot/internal/fdroid"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/signing"
 	"github.com/lucasew/revancedbot/internal/toolscheck"
-	"github.com/lucasew/workspaced/pkg/logging"
 )
 
 // TestE2E_RepoCacheLayout exercises REPO + CACHE + tools + list-jobs + fdroid-init.

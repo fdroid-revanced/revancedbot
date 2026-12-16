@@ -10,10 +10,13 @@ import (
 	"strings"
 	"sync/atomic"
 
+	"github.com/lewtec/lewkit/x/taskgroup"
+	"github.com/lucasew/revancedbot/internal/afterwait"
 	"github.com/lucasew/revancedbot/internal/apkmeta"
 	"github.com/lucasew/revancedbot/internal/config"
 	"github.com/lucasew/revancedbot/internal/download"
 	"github.com/lucasew/revancedbot/internal/fdroid"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/netx"
 	"github.com/lucasew/revancedbot/internal/osx"
 	"github.com/lucasew/revancedbot/internal/revanced"
@@ -21,8 +24,6 @@ import (
 	"github.com/lucasew/revancedbot/internal/strutil"
 	"github.com/lucasew/revancedbot/internal/toolscheck"
 	"github.com/lucasew/revancedbot/internal/workspace"
-	"github.com/lucasew/workspaced/pkg/logging"
-	"github.com/lucasew/workspaced/pkg/taskgroup"
 )
 
 // App wires config + layout for CLI commands.
@@ -455,8 +456,8 @@ func (a *App) RunFull(ctx context.Context) error {
 			log.Info("skipped", "detail", line)
 		}
 	}
-	if s := taskgroup.SessionFrom(ctx); s != nil {
-		s.AfterWait(func() error {
+	if taskgroup.FromContext(ctx) != nil && afterwait.Has(ctx) {
+		afterwait.Register(ctx, func() error {
 			summarize()
 			return nil
 		})
