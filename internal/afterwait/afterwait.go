@@ -1,5 +1,13 @@
 // Package afterwait runs hooks after the taskgroup session has finished,
 // once progress output has been torn down and real stdio is restored.
+//
+// lewkit's x/taskgroup (v0.0.0-20261205213455-4524938a03de) has no AfterWait
+// or post-wait hook: Session.SetOnSchedule only fires when work is scheduled,
+// and progress.Run waits/tears down its view before returning. x/entry.After
+// is process-global and drained only by entry.Run, which this Cobra CLI does
+// not use. This package preserves the per-session hook contract that the old
+// workspaced taskgroup exposed: hooks run after Wait in registration order,
+// and the first hook error wins when the session itself succeeded.
 package afterwait
 
 import (
