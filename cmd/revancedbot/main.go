@@ -4,9 +4,9 @@ import (
 	"log/slog"
 	"os"
 
+	lewlog "github.com/lewtec/lewkit/x/logging"
 	"github.com/lucasew/revancedbot/internal/cli"
 	_ "github.com/lucasew/revancedbot/internal/drivers"
-	"github.com/lucasew/workspaced/pkg/logging"
 )
 
 func main() {
@@ -24,6 +24,6 @@ func main() {
 }
 
 func installLog() {
-	h := logging.NewPlainHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})
+	h := lewlog.NewHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo})
 	slog.SetDefault(slog.New(h))
 }

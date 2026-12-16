@@ -31,9 +31,9 @@ Inherited C (cite the file):
 - Module path `github.com/lucasew/revancedbot` — `go.mod`
 - Binary name `revancedbot` — `cmd/revancedbot`
 - Command-line parse Cobra; configuration Viper — `internal/cli/root.go`, `internal/config/config.go`
-- Session, pools, progress TUI — workspaced `pkg/taskgroup` via `internal/cli/root.go`
-- Log lines — workspaced `pkg/logging` `NewPlainHandler` via `internal/cli/root.go`
-- Progress-aware HTTP and known-URL fetch — workspaced `httpclient` and `fetchurl` via `internal/drivers/prelude.go`, `internal/netx`
+- Session, pools, progress TUI — lewkit `x/taskgroup` via `internal/cli/root.go`
+- Log lines — lewkit `x/logging` `NewHandler` via `internal/cli/root.go`
+- Progress-aware HTTP and known-URL fetch — lewkit `x/driver/httpclient` and `x/driver/fetchurl` via `internal/drivers/prelude.go`, `internal/netx`
 - GitHub release metadata — `google/go-github` in `go.mod`
 - Dev tool pins — this repository’s `mise.toml`
 - Built-in downloader ids `aptoide`, `apkpure`, `apkmirror` — `internal/download`
@@ -52,7 +52,7 @@ Inherited C (cite the file):
 | TEC-05 | Stock APK + SigningBlob + patches | ReVanced CLI applies patches. Package-rename patch always on. F-Droid id is stock id + `.revanced`. After patch, host `apksigner` signs the APK with the same SigningBlob that signs the F-Droid index. ReVanced CLI MUST NOT receive `--keystore` | Patched APK under Cache work |
 | TEC-06 | Pasteable secret | `keys generate` runs `keytool` and prints one blob. The blob alias is `revancedbot`. No operator `--alias`. A run that signs MUST validate the blob and materialize the keystore only under Cache | SigningBlob; keystore file under Cache |
 | TEC-07 | Stage tree + host `fdroid` | Simple-binary `fdroid update` on the stage. Same SigningBlob signs the index. On success, atomic publish into live Repo. Failure leaves the previous publish | Published tree |
-| TEC-08 | Long work on an interactive terminal | Schedule real work through the Session (`Go`, `Map`, `Each`, `Isolate`). TUI starts lazily on the first scheduled task. Same TTY / `CI` / `NO_COLOR` / `TERM=dumb` guards as workspaced. Force TUI with `WORKSPACED_FORCE_TUI`. No `REVANCEDBOT_*` TUI flag. `keys generate` MUST NOT schedule a progress task | Progress UI when a task is scheduled on an interactive terminal. Otherwise logs |
+| TEC-08 | Long work on an interactive terminal | Schedule real work through the Session (`Go`, `Map`, `Each`, `Isolate`). TUI starts lazily on the first scheduled task. Same TTY / `CI` / `NO_COLOR` / `TERM=dumb` guards as lewkit progress. Force TUI with `LEWKIT_FORCE_TUI`. No `REVANCEDBOT_*` TUI flag. `keys generate` MUST NOT schedule a progress task | Progress UI when a task is scheduled on an interactive terminal. Otherwise logs |
 
 ValidateAPK: size above 1 KiB, ZIP `PK` magic, not HTML, contains `AndroidManifest.xml`.
 
@@ -69,19 +69,19 @@ Artifact preference inside one downloader: single APK, then universal / multi-AB
 | TEC-01 parse | Cobra, Viper | adopt | a second argv parser and a second config stack | `go.mod`, `internal/cli`, `internal/config` |
 | TEC-01 publish | stage + rename | implement | in-place rewrite of live `repo/` | `path:internal/fdroid/atomic.go`, `stdlib:os.Rename` |
 | TEC-02 | `os.Exit`, slog | implement | distinct exit codes beyond 0 and 1 | `path:cmd/revancedbot/main.go` |
-| TEC-03 HTTP | workspaced `httpclient` + `fetchurl` | adopt | a bare `http.Client` that hides work from the Session | `path:internal/netx`, `path:internal/drivers/prelude.go` |
+| TEC-03 HTTP | lewkit `httpclient` + `fetchurl` | adopt | a bare `http.Client` that hides work from the Session | `path:internal/netx`, `path:internal/drivers/prelude.go` |
 | TEC-03 store fetch | built-in downloaders | implement | Aurora, Play | `path:internal/download` |
 | TEC-03 garbage | ValidateAPK | implement | Play-certificate identity | `path:internal/download/validate.go` |
 | TEC-03 identity | host `aapt` | wrap | Play-certificate identity; exact versionName | `path:internal/apkmeta` |
-| TEC-03 browser | `github.com/go-rod/rod` | wrap | rod launcher; in-process Chrome; a workspaced rod factory | none in workspaced `pkg/driver`; pattern `lewtec/fusionsolar-bot` `setupBrowser` |
+| TEC-03 browser | `github.com/go-rod/rod` | wrap | rod launcher; in-process Chrome; a custom rod factory | none in lewkit `x/driver`; pattern `lewtec/fusionsolar-bot` `setupBrowser` |
 | TEC-04 jobs | ReVanced CLI `list-versions` | wrap | a second job catalog | `path:internal/revanced/jobs.go` |
-| TEC-04 isolate | workspaced `taskgroup` Isolate / Map | adopt | a sequential side path for package work | `path:internal/app/pipeline.go` |
+| TEC-04 isolate | lewkit `taskgroup` Isolate / Map | adopt | a sequential side path for package work | `path:internal/app/pipeline.go` |
 | TEC-05 patch | ReVanced CLI `java -jar` | wrap | a second patcher | `path:internal/revanced/patch.go` |
 | TEC-05 sign | host `apksigner` | wrap | `--keystore` on ReVanced CLI | `path:internal/apksign/sign.go` |
 | TEC-06 | `keytool` | wrap | operator-facing keytool flags in the happy path | `path:internal/signing` |
 | TEC-07 | `fdroid` on PATH | wrap | `fdroid build` | `path:internal/fdroid` |
-| TEC-08 | workspaced `taskgroup` Session | adopt | a custom progress framework | `path:internal/cli/root.go` |
-| logs | workspaced `logging.NewPlainHandler` | adopt | stdlib `TextHandler` as the product logger | `path:internal/cli/root.go` |
+| TEC-08 | lewkit `taskgroup` Session | adopt | a custom progress framework | `path:internal/cli/root.go` |
+| logs | lewkit `logging.NewHandler` | adopt | stdlib `TextHandler` as the product logger | `path:internal/cli/root.go` |
 | GitHub metadata | `google/go-github` | adopt | a hand-rolled Releases client | `go.mod` |
 | ReVanced CLI jar + patches | GitHub + GitLab tag + mirrors | wrap | jars inside this project’s release artifact | `path:internal/revanced/tools.go` |
 
@@ -90,12 +90,12 @@ Artifact preference inside one downloader: single APK, then universal / multi-AB
 | Language | Go | C | TEC-01–TEC-08 | `go.mod` |
 | Runtime | this binary + host `java` / `fdroid` / `keytool` / `apksigner` | C | TEC-05–TEC-07 | `internal/toolscheck` |
 | Persistence | files: Repo + Cache | C | TEC-01, TEC-07 | `internal/workspace` |
-| UI | workspaced lazy TUI | C | TEC-08 | `internal/cli/root.go` |
+| UI | lewkit lazy TUI | C | TEC-08 | `internal/cli/root.go` |
 | Packaging | GoReleaser → GitHub Releases → consumer mise pin | D | distribution of this binary | this repository’s `mise.toml` names `goreleaser` |
 | Identity | SigningBlob | C | TEC-06 | `internal/signing/blob.go` |
 | Host OS | Linux | C | consumer CI and e2e | `e2e/`, `mise.toml` |
 
-Minimal driver prelude: blank-import `httpclient/native` and `fetchurl` only. Not the full workspaced desktop prelude.
+Minimal driver prelude: blank-import `httpclient/native` and `fetchurl/native` only. Not the full modot/lewkit desktop prelude.
 
 Rod: `rod.New().ControlURL(cdp).Connect()` only. Never launch a browser. The Operator supplies the CDP URL. `REVANCEDBOT_CDP_URL` overrides `browser.cdp_url`. The CDP host (Browserless included) belongs to the consumer workflow.
 
@@ -115,7 +115,7 @@ Rod: `rod.New().ControlURL(cdp).Connect()` only. Never launch a browser. The Ope
 | Stock Android package id | stock id | app id (alone) |
 | Person who runs the binary | Operator | user, consumer (as the actor) |
 | Repository that hosts and deploys the tree | consumer repo | this repo (as that tree) |
-| workspaced Session progress | Session | progress bar framework, TUI app |
+| lewkit taskgroup Session progress | Session | progress bar framework, TUI app |
 
 `REPO` in command usage means the Repo path argument. `CACHE` in prose means the Cache directory.
 
@@ -166,7 +166,7 @@ Cache is a workspace, not a second aggregate root. An explicit `--cache` path is
 |-------|------|
 | `repo_name`, `repo_url`, `repo_description` | branding copied into generated `config.yml` |
 | `downloaders` | ordered ids from the built-in set. Empty → `aptoide`, `apkpure`, `apkmirror` |
-| `pool_io`, `pool_cpu`, `pool_internet` | positive overrides. Omitted → workspaced defaults with Internet = 2 |
+| `pool_io`, `pool_cpu`, `pool_internet` | positive overrides. Omitted → lewkit defaults with Internet = 2 |
 | `log_level` | log verbosity |
 | `browser.cdp_url` | CDP URL. Empty is valid. Top-level `cdp_url` is accepted when this is empty. Env `REVANCEDBOT_CDP_URL` wins when set |
 
@@ -185,7 +185,7 @@ Cache is a workspace, not a second aggregate root. An explicit `--cache` path is
 | `GITHUB_TOKEN` | MAY be set for GitHub rate limits. `REVANCEDBOT_GITHUB_TOKEN` is accepted when this is empty |
 | Exit | 0 success. 1 any returned error. No other product codes |
 | stdout | `keys generate`: one blob line. `list-jobs`: `package_id` then tab then comma-separated versions; empty version is the token `Any`. `download`: downloader id, tab, sha256, tab, path. Cache hit: `cache`, tab, path |
-| stderr | logs. While the TUI is active, Session routing matches workspaced |
+| stderr | logs. While the TUI is active, Session routing matches lewkit progress |
 
 `revancedbot` sets `REVANCEDBOT_KEYSTORE_PASS` and `REVANCEDBOT_KEY_PASS` for the `fdroid` child only. Those names MUST NOT be committed.
 
@@ -304,7 +304,7 @@ Residual risk: a hostile store can still serve a real APK whose package id match
 - Two directories (Repo vs Cache) and simple-binary output only. Rejected: dump APKs to Pages from this repository; `fdroid build`.
 - Signing via one pasteable blob and `keytool` behind `keys generate`. Rejected: operator-managed keytool flags; keystore in Repo.
 - ReVanced CLI patches; host `apksigner` signs the APK with the same SigningBlob as the F-Droid index. Rejected: pass `--keystore` to ReVanced CLI.
-- Progress is workspaced Session. Rejected: a custom bar framework.
+- Progress is lewkit `x/taskgroup` Session. Rejected: a custom bar framework.
 - Always stage a successful patch, including a versionCode already in the tree. Rejected: skip staging on duplicate versionCode.
 - Rod connects to an Operator CDP URL only, same as fusionsolar-bot. Rejected: in-process launcher; require CDP for `revancedbot` to start.
 - Missing AuthorityDoc refuses `run`, `smoke`, `fdroid-init`, `fdroid-update`, and `download`. Rejected: hidden built-in defaults for those commands.

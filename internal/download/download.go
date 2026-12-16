@@ -11,10 +11,10 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/netx"
 	"github.com/lucasew/revancedbot/internal/osx"
 	"github.com/lucasew/revancedbot/internal/strutil"
-	"github.com/lucasew/workspaced/pkg/logging"
 )
 
 // Request is a stock APK fetch request.

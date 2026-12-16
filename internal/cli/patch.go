@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/lewtec/lewkit/x/taskgroup"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/revanced"
 	"github.com/lucasew/revancedbot/internal/toolscheck"
 	"github.com/spf13/cobra"
-	"github.com/lucasew/workspaced/pkg/logging"
-	"github.com/lucasew/workspaced/pkg/taskgroup"
 )
 
 func newPatchCmd() *cobra.Command {

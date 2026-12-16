@@ -3,9 +3,9 @@ package cli
 import (
 	"fmt"
 
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/signing"
 	"github.com/lucasew/revancedbot/internal/toolscheck"
-	"github.com/lucasew/workspaced/pkg/logging"
 	"github.com/spf13/cobra"
 )
 
@@ -34,7 +34,7 @@ func newKeysGenerateCmd() *cobra.Command {
 			}
 			// Intentionally no taskgroup.Go: starting the bubbletea Session UI for a
 			// short keytool run races on teardown (deadlock) and can corrupt the
-			// pasteable secret on stdout. Session still Enter/Close with zero tasks.
+			// pasteable secret on stdout. Session still starts and waits with zero tasks.
 			ctx := ctxOf(cmd)
 			log := logging.GetLogger(ctx)
 			enc, err := generateKeys("")

@@ -3,9 +3,9 @@ package cli
 import (
 	"context"
 
+	"github.com/lewtec/lewkit/x/taskgroup"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/spf13/cobra"
-	"github.com/lucasew/workspaced/pkg/logging"
-	"github.com/lucasew/workspaced/pkg/taskgroup"
 )
 
 func newFetchToolsCmd() *cobra.Command {

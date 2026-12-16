@@ -3,11 +3,11 @@ package cli
 import (
 	"context"
 
+	"github.com/lewtec/lewkit/x/taskgroup"
 	"github.com/lucasew/revancedbot/internal/config"
 	"github.com/lucasew/revancedbot/internal/fdroid"
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/toolscheck"
-	"github.com/lucasew/workspaced/pkg/logging"
-	"github.com/lucasew/workspaced/pkg/taskgroup"
 	"github.com/spf13/cobra"
 )
 

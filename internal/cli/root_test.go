@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/version"
-	"github.com/lucasew/workspaced/pkg/logging"
 	"github.com/spf13/cobra"
 )
 

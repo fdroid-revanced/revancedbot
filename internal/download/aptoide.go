@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/lucasew/revancedbot/internal/logging"
 	"github.com/lucasew/revancedbot/internal/osx"
-	"github.com/lucasew/workspaced/pkg/logging"
 )
 
 // Overridable for tests.

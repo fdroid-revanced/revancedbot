@@ -8,7 +8,7 @@ import (
 
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/proto"
-	"github.com/lucasew/workspaced/pkg/logging"
+	"github.com/lucasew/revancedbot/internal/logging"
 )
 
 // connectCDP attaches to an operator CDP URL. Tests may stub it.
