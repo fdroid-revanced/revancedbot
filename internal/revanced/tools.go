@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/google/go-github/v69/github"
+	"github.com/google/go-github/v93/github"
 	"github.com/lucasew/revancedbot/internal/netx"
 	"github.com/lucasew/revancedbot/internal/osx"
 	"golang.org/x/oauth2"
@@ -37,7 +37,10 @@ func FetchLatest(ctx context.Context, token, cliJarPath, patchesPath string) err
 // FetchCLI downloads the latest revanced-cli jar from GitHub.
 func FetchCLI(ctx context.Context, token, cliJarPath string) error {
 	ctx = netx.WithLabel(ctx, "download ReVanced CLI")
-	client := githubClient(ctx, token)
+	client, err := githubClient(ctx, token)
+	if err != nil {
+		return fmt.Errorf("revanced-cli: github client: %w", err)
+	}
 	if err := downloadLatestGitHubAsset(ctx, client, "ReVanced", "revanced-cli", func(name string) bool {
 		return strings.HasSuffix(name, ".jar") && !strings.Contains(name, "sources")
 	}, cliJarPath); err != nil {
@@ -165,7 +168,10 @@ func fetchPatchesGitHub(ctx context.Context, token, tag, dest string) error {
 			owner, repo = o, r
 		}
 	}
-	client := newGitHubClient(ctx, token)
+	client, err := newGitHubClient(ctx, token)
+	if err != nil {
+		return err
+	}
 	rel, _, err := client.Repositories.GetReleaseByTag(ctx, owner, repo, tag)
 	if err != nil {
 		return err
@@ -199,12 +205,12 @@ func fetchPatchesGitHub(ctx context.Context, token, tag, dest string) error {
 	return downloadGitHubAsset(ctx, client, owner, repo, asset, dest)
 }
 
-func githubClient(ctx context.Context, token string) *github.Client {
+func githubClient(ctx context.Context, token string) (*github.Client, error) {
 	if token == "" {
-		return github.NewClient(nil)
+		return github.NewClient()
 	}
 	ts := oauth2.StaticTokenSource(&oauth2.Token{AccessToken: token})
-	return github.NewClient(oauth2.NewClient(ctx, ts))
+	return github.NewClient(github.WithHTTPClient(oauth2.NewClient(ctx, ts)))
 }
 
 // newGitHubClient is githubClient; tests swap it to point at httptest.
