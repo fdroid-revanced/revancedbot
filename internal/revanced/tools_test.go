@@ -6,14 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/google/go-github/v69/github"
+	"github.com/google/go-github/v93/github"
 	_ "github.com/lucasew/revancedbot/internal/drivers"
 	"github.com/lucasew/workspaced/pkg/logging"
 )
@@ -110,14 +109,13 @@ func TestFetchPatchesGitHub_OnlyResolvedTag(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	client := github.NewClient(srv.Client())
-	u, err := url.Parse(srv.URL + "/")
+	baseURL := srv.URL
+	client, err := github.NewClient(github.WithHTTPClient(srv.Client()), github.WithURLs(&baseURL, nil))
 	if err != nil {
 		t.Fatal(err)
 	}
-	client.BaseURL = u
 	orig := newGitHubClient
-	newGitHubClient = func(context.Context, string) *github.Client { return client }
+	newGitHubClient = func(context.Context, string) (*github.Client, error) { return client, nil }
 	t.Cleanup(func() { newGitHubClient = orig })
 
 	dest := filepath.Join(t.TempDir(), "ok.rvp")
