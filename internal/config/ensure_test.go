@@ -166,6 +166,81 @@ func TestLoadFromRepo_logLevelDefault(t *testing.T) {
 	}
 }
 
+func TestLoadFromRepo_maxAPKSizeDefault(t *testing.T) {
+	repo := t.TempDir()
+	cfg, err := LoadFromRepo(repo, t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MaxAPKSizeMB != DefaultMaxAPKSizeMB {
+		t.Fatalf("MaxAPKSizeMB=%d, want %d", cfg.MaxAPKSizeMB, DefaultMaxAPKSizeMB)
+	}
+	if got := cfg.MaxAPKSizeBytes(); got != 100_000_000 {
+		t.Fatalf("MaxAPKSizeBytes=%d, want 100000000", got)
+	}
+}
+
+func TestLoadFromRepo_maxAPKSizeFromYAML(t *testing.T) {
+	repo := t.TempDir()
+	path := filepath.Join(repo, "revancedbot.yaml")
+	if err := os.WriteFile(path, []byte("max_apk_size_mb: 250\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadFromRepo(repo, t.TempDir(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.MaxAPKSizeMB != 250 {
+		t.Fatalf("MaxAPKSizeMB=%d, want 250", cfg.MaxAPKSizeMB)
+	}
+	if got := cfg.MaxAPKSizeBytes(); got != 250_000_000 {
+		t.Fatalf("MaxAPKSizeBytes=%d, want 250000000", got)
+	}
+}
+
+func TestLoadFromRepo_maxAPKSizeDisabled(t *testing.T) {
+	for _, val := range []string{"0", "-1"} {
+		t.Run(val, func(t *testing.T) {
+			repo := t.TempDir()
+			path := filepath.Join(repo, "revancedbot.yaml")
+			if err := os.WriteFile(path, []byte("max_apk_size_mb: "+val+"\n"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			cfg, err := LoadFromRepo(repo, t.TempDir(), "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := cfg.MaxAPKSizeBytes(); got != 0 {
+				t.Fatalf("MaxAPKSizeBytes=%d, want 0 (disabled)", got)
+			}
+		})
+	}
+}
+
+func TestConfig_MaxAPKSizeBytes(t *testing.T) {
+	t.Parallel()
+	var nilCfg *Config
+	tests := []struct {
+		name string
+		cfg  *Config
+		want int64
+	}{
+		{name: "nil uses default", cfg: nilCfg, want: 100_000_000},
+		{name: "default", cfg: &Config{MaxAPKSizeMB: DefaultMaxAPKSizeMB}, want: 100_000_000},
+		{name: "custom", cfg: &Config{MaxAPKSizeMB: 250}, want: 250_000_000},
+		{name: "zero disables", cfg: &Config{MaxAPKSizeMB: 0}, want: 0},
+		{name: "negative disables", cfg: &Config{MaxAPKSizeMB: -1}, want: 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			if got := tt.cfg.MaxAPKSizeBytes(); got != tt.want {
+				t.Fatalf("MaxAPKSizeBytes()=%d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestLoadFromRepo_logLevelFromYAML(t *testing.T) {
 	repo := t.TempDir()
 	path := filepath.Join(repo, "revancedbot.yaml")

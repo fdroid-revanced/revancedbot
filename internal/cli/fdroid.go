@@ -33,7 +33,7 @@ func newFDroidInitCmd() *cobra.Command {
 			if err := a.LoadSigning(); err != nil {
 				return err
 			}
-			if err := a.PrepareStage(); err != nil {
+			if err := a.PrepareStage(ctx); err != nil {
 				return err
 			}
 			if err := fdroid.Publish(fdroid.PublishArgs{Stage: a.WS.Stage, Live: a.WS.Repo, LayoutOnly: true}); err != nil {
@@ -71,7 +71,7 @@ func newFDroidUpdateCmd() *cobra.Command {
 				if err := a.LoadSigning(); err != nil {
 					return err
 				}
-				if err := a.PrepareStage(); err != nil {
+				if err := a.PrepareStage(ctx); err != nil {
 					return err
 				}
 				if err := a.FDroidUpdate(ctx, createMeta); err != nil {

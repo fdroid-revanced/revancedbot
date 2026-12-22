@@ -167,6 +167,7 @@ Cache is a workspace, not a second aggregate root. An explicit `--cache` path is
 | `repo_name`, `repo_url`, `repo_description` | branding copied into generated `config.yml` |
 | `downloaders` | ordered ids from the built-in set. Empty → `aptoide`, `apkpure`, `apkmirror` |
 | `pool_io`, `pool_cpu`, `pool_internet` | positive overrides. Omitted → workspaced defaults with Internet = 2 |
+| `max_apk_size_mb` | patched APK cap in decimal MB. Omitted → 100 (100_000_000 bytes). `<= 0` disables. An APK over the cap is dropped and that Job is skipped; it is never staged into `repo/` or metadata |
 | `log_level` | log verbosity |
 | `browser.cdp_url` | CDP URL. Empty is valid. Top-level `cdp_url` is accepted when this is empty. Env `REVANCEDBOT_CDP_URL` wins when set |
 

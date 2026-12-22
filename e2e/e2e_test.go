@@ -59,7 +59,7 @@ func TestE2E_RepoCacheLayout(t *testing.T) {
 			t.Fatalf("keystore not under cache: %s", a.WS.KeystorePath)
 		}
 	}
-	if err := a.PrepareStage(); err != nil {
+	if err := a.PrepareStage(ctx); err != nil {
 		t.Fatal(err)
 	}
 	// stage config in CACHE; not live REPO until PublishStage

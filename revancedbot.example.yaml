@@ -26,4 +26,9 @@ browser:
 # pool_cpu: 4
 # pool_internet: 2
 
+# Maximum size of one patched APK in decimal MB. Omitted -> 100
+# (100_000_000 bytes, safely below GitHub's 100 MiB per-file limit).
+# An APK over the cap is dropped and that package is skipped; <= 0 disables.
+max_apk_size_mb: 100
+
 log_level: info

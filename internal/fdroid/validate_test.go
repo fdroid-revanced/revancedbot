@@ -73,6 +73,62 @@ func TestValidateStageLayout(t *testing.T) {
 	}
 }
 
+func TestPruneOversizedAPKs(t *testing.T) {
+	stage := t.TempDir()
+	if err := EnsureLayout(stage); err != nil {
+		t.Fatal(err)
+	}
+	small := filepath.Join(stage, "repo", "small.apk")
+	big := filepath.Join(stage, "repo", "big.apk")
+	index := filepath.Join(stage, "repo", "index-v1.json")
+	if err := os.WriteFile(small, []byte("small"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(big, make([]byte, 101), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(index, []byte(`{"apps":[]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := PruneOversizedAPKs(stage, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 1 || removed[0].Path != big || removed[0].Size != 101 {
+		t.Fatalf("removed=%v, want only %s (101 bytes)", removed, big)
+	}
+	if _, err := os.Stat(small); err != nil {
+		t.Fatalf("small apk must stay: %v", err)
+	}
+	if _, err := os.Stat(big); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("oversized apk must be removed: %v", err)
+	}
+	if _, err := os.Stat(index); err != nil {
+		t.Fatalf("index json must stay for fdroid update: %v", err)
+	}
+}
+
+func TestPruneOversizedAPKsDisabled(t *testing.T) {
+	stage := t.TempDir()
+	if err := EnsureLayout(stage); err != nil {
+		t.Fatal(err)
+	}
+	big := filepath.Join(stage, "repo", "big.apk")
+	if err := os.WriteFile(big, make([]byte, 101), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	removed, err := PruneOversizedAPKs(stage, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(removed) != 0 {
+		t.Fatalf("removed=%v, want none when cap is disabled", removed)
+	}
+	if _, err := os.Stat(big); err != nil {
+		t.Fatalf("disabled cap must keep apk: %v", err)
+	}
+}
+
 func TestSeedStageSkipsCorruptLive(t *testing.T) {
 	live := t.TempDir()
 	stage := t.TempDir()

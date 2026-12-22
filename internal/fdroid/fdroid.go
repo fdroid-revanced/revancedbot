@@ -161,6 +161,42 @@ func SeedStage(stageRoot, liveRepo string) error {
 	return nil
 }
 
+// OversizedAPK is one APK file removed by PruneOversizedAPKs.
+type OversizedAPK struct {
+	Path string
+	Size int64
+}
+
+// PruneOversizedAPKs removes *.apk files under stageRoot/repo larger than
+// maxBytes. maxBytes <= 0 disables the cap. It only touches the disposable
+// stage, never live REPO; fdroid update then rebuilds indexes without them.
+func PruneOversizedAPKs(stageRoot string, maxBytes int64) ([]OversizedAPK, error) {
+	if maxBytes <= 0 {
+		return nil, nil
+	}
+	var removed []OversizedAPK
+	err := filepath.Walk(filepath.Join(stageRoot, "repo"), func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+		if info.IsDir() || !strings.HasSuffix(strings.ToLower(info.Name()), ".apk") {
+			return nil
+		}
+		if info.Size() <= maxBytes {
+			return nil
+		}
+		if err := os.Remove(path); err != nil {
+			return err
+		}
+		removed = append(removed, OversizedAPK{Path: path, Size: info.Size()})
+		return nil
+	})
+	if errors.Is(err, fs.ErrNotExist) {
+		return removed, nil
+	}
+	return removed, err
+}
+
 // StageAPK copies a patched APK into stage/repo/ (atomic write).
 func StageAPK(stageRoot, apkPath string) error {
 	dest := filepath.Join(stageRoot, "repo", filepath.Base(apkPath))
