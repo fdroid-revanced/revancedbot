@@ -15,6 +15,7 @@ import (
 	"github.com/lucasew/revancedbot/internal/config"
 	"github.com/lucasew/revancedbot/internal/download"
 	"github.com/lucasew/revancedbot/internal/revanced"
+	"github.com/lucasew/revancedbot/internal/signing"
 	"github.com/lucasew/revancedbot/internal/workspace"
 	"github.com/lucasew/workspaced/pkg/logging"
 )
@@ -119,7 +120,7 @@ func TestStagePatched_ok(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &App{WS: &workspace.Layout{Stage: stage}}
-	if err := a.stagePatched(apk, "com.example.app.revanced", []string{"p1"}); err != nil {
+	if err := a.stagePatched(logging.NewWriterContext(t.Output()), apk, "com.example.app.revanced", "1.0", []string{"p1"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(stage, "repo", "com.example.app_1.0_revanced.apk")); err != nil {
@@ -143,12 +144,127 @@ func TestStagePatched_metadataFailRemovesAPK(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &App{WS: &workspace.Layout{Stage: stage}}
-	err := a.stagePatched(apk, "com.example.app.revanced", nil)
+	err := a.stagePatched(logging.NewWriterContext(t.Output()), apk, "com.example.app.revanced", "1.0", nil)
 	if err == nil || !errors.Is(err, errStopWalk) {
 		t.Fatalf("want errStopWalk, got %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(stage, "repo", "com.example.app_1.0_revanced.apk")); !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("staged apk should be removed: %v", err)
+	}
+}
+
+func TestStagePatched_atLimitAccepted(t *testing.T) {
+	stage := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(stage, "repo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(stage, "metadata"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	apk := filepath.Join(t.TempDir(), "com.example.app_1.0_revanced.apk")
+	if err := os.WriteFile(apk, bytes.Repeat([]byte("x"), 1_000_000), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	a := &App{WS: &workspace.Layout{Stage: stage}, Cfg: &config.Config{MaxAPKSizeMB: 1}}
+	if err := a.stagePatched(logging.NewWriterContext(t.Output()), apk, "com.example.app.revanced", "1.0", nil); err != nil {
+		t.Fatalf("apk exactly at limit must be accepted: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(stage, "repo", filepath.Base(apk))); err != nil {
+		t.Fatal("at-limit apk should be staged", err)
+	}
+	if _, err := os.Stat(filepath.Join(stage, "metadata", "com.example.app.revanced.yml")); err != nil {
+		t.Fatal("at-limit metadata should be written", err)
+	}
+}
+
+func TestStagePatched_oversizedIsolated(t *testing.T) {
+	stage := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(stage, "repo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(stage, "metadata"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	a := &App{WS: &workspace.Layout{Stage: stage}, Cfg: &config.Config{MaxAPKSizeMB: 1}}
+	ctx := logging.NewWriterContext(t.Output())
+	dir := t.TempDir()
+	write := func(name string, size int) string {
+		t.Helper()
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, bytes.Repeat([]byte("x"), size), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+
+	small1 := write("com.one_1.0_revanced.apk", 10)
+	big := write("com.big_1.0_revanced.apk", 1_000_001)
+	small2 := write("com.two_1.0_revanced.apk", 10)
+
+	if err := a.stagePatched(ctx, small1, "com.one.revanced", "1.0", nil); err != nil {
+		t.Fatalf("first small package: %v", err)
+	}
+	err := a.stagePatched(ctx, big, "com.big.revanced", "1.0", nil)
+	if !errors.Is(err, ErrAPKTooLarge) {
+		t.Fatalf("want ErrAPKTooLarge, got %v", err)
+	}
+	if errors.Is(err, errStopWalk) {
+		t.Fatal("oversized apk must not stop the version walk")
+	}
+	if err := a.stagePatched(ctx, small2, "com.two.revanced", "1.0", nil); err != nil {
+		t.Fatalf("second small package must still succeed: %v", err)
+	}
+
+	for _, name := range []string{"com.one_1.0_revanced.apk", "com.two_1.0_revanced.apk"} {
+		if _, err := os.Stat(filepath.Join(stage, "repo", name)); err != nil {
+			t.Fatalf("small apk %s should be staged: %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(stage, "repo", filepath.Base(big))); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("oversized apk must not enter repo/: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(stage, "metadata", "com.big.revanced.yml")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("oversized apk must not get metadata: %v", err)
+	}
+	if _, err := os.Stat(big); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("oversized work apk should be dropped: %v", err)
+	}
+}
+
+func TestPrepareStageDropsSeededOversizedAPK(t *testing.T) {
+	repo := t.TempDir()
+	cache := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(repo, "repo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(repo, "metadata"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "repo", "small.apk"), []byte("small"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(repo, "repo", "big.apk"), bytes.Repeat([]byte("x"), 1_000_001), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := workspace.New(repo, cache)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := ws.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	a := &App{WS: ws, Cfg: &config.Config{MaxAPKSizeMB: 1}, Blob: &signing.Blob{Alias: "a"}}
+	if err := a.PrepareStage(logging.NewWriterContext(t.Output())); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(ws.Stage, "repo", "small.apk")); err != nil {
+		t.Fatalf("small apk should be seeded: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(ws.Stage, "repo", "big.apk")); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("oversized seeded apk must be dropped from stage: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(repo, "repo", "big.apk")); err != nil {
+		t.Fatalf("live repo must stay untouched: %v", err)
 	}
 }
 

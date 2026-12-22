@@ -86,7 +86,7 @@ func TestRunSmoke_zeroSuccessNoPublish(t *testing.T) {
 func stubPrelude() {
 	checkTools = func() error { return nil }
 	loadSigning = func(*App) error { return nil }
-	prepareStage = func(*App) error { return nil }
+	prepareStage = func(*App, context.Context) error { return nil }
 	fetchTools = func(*App, context.Context) error { return nil }
 }
 

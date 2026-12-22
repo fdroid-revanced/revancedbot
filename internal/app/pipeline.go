@@ -62,13 +62,27 @@ func (a *App) LoadSigning() error {
 }
 
 // PrepareStage seeds CACHE/fdroid from live REPO (history) and writes stage config.yml.
+// Oversized APKs from the seed are dropped so they never reach publish.
 // No live REPO mutation.
-func (a *App) PrepareStage() error {
+func (a *App) PrepareStage(ctx context.Context) error {
 	if a.Blob == nil {
 		return fmt.Errorf("signing not loaded: %w", ErrBase)
 	}
 	if err := fdroid.SeedStage(a.WS.Stage, a.WS.Repo); err != nil {
 		return err
+	}
+	limit := a.Cfg.MaxAPKSizeBytes()
+	removed, err := fdroid.PruneOversizedAPKs(a.WS.Stage, limit)
+	if err != nil {
+		return err
+	}
+	log := logging.GetLogger(ctx)
+	for _, apk := range removed {
+		log.Warn("dropping oversized apk from stage",
+			"path", apk.Path,
+			"size_mb", float64(apk.Size)/1_000_000,
+			"limit_mb", float64(limit)/1_000_000,
+		)
 	}
 	return fdroid.WriteConfig(a.WS.StageConfig(), fdroid.RepoMeta{
 		Name:        a.Cfg.RepoName,
@@ -78,8 +92,8 @@ func (a *App) PrepareStage() error {
 }
 
 // WriteFDroidConfig is an alias for PrepareStage (stage-only config).
-func (a *App) WriteFDroidConfig() error {
-	return a.PrepareStage()
+func (a *App) WriteFDroidConfig(ctx context.Context) error {
+	return a.PrepareStage(ctx)
 }
 
 // PublishStage atomically replaces REPO/{repo,metadata,config.yml} from CACHE/fdroid.
@@ -279,7 +293,7 @@ func (a *App) processVersion(ctx context.Context, job revanced.Job, ver string, 
 	if err := taskgroup.GoIsolated(ctx, "stage "+job.PackageID, taskgroup.IO, func(ctx context.Context, s *taskgroup.Status) error {
 		defer s.Unit()()
 		s.Update("copy into F-Droid stage")
-		return a.stagePatched(outPath, pubID, patches)
+		return a.stagePatched(ctx, outPath, pubID, resolved, patches)
 	}); err != nil {
 		return err
 	}
@@ -320,9 +334,29 @@ func requirePatchedPackageID(got, stockID string) error {
 	return nil
 }
 
-// stagePatched copies the APK then writes metadata. Metadata failure removes
-// the staged APK and returns errStopWalk so the Job does not stage a second APK.
-func (a *App) stagePatched(apkPath, pubID string, patches []string) error {
+// stagePatched checks the APK size cap, copies the APK, then writes metadata.
+// An oversized APK is dropped (not staged) and the version is a normal miss.
+// Metadata failure removes the staged APK and returns errStopWalk so the Job
+// does not stage a second APK.
+func (a *App) stagePatched(ctx context.Context, apkPath, pubID, version string, patches []string) error {
+	if limit := a.Cfg.MaxAPKSizeBytes(); limit > 0 {
+		st, err := os.Stat(apkPath)
+		if err != nil {
+			return err
+		}
+		if st.Size() > limit {
+			logging.GetLogger(ctx).Warn("apk too large; dropping",
+				"package", strings.TrimSuffix(pubID, ".revanced"),
+				"version", version,
+				"size_mb", float64(st.Size())/1_000_000,
+				"limit_mb", float64(limit)/1_000_000,
+				"path", apkPath,
+			)
+			osx.Remove(apkPath)
+			return fmt.Errorf("apk %s %s is %.2f MB (limit %d MB): %w",
+				pubID, version, float64(st.Size())/1_000_000, limit/1_000_000, ErrAPKTooLarge)
+		}
+	}
 	if err := fdroid.StageAPK(a.WS.Stage, apkPath); err != nil {
 		return err
 	}
@@ -394,7 +428,7 @@ func (a *App) RunFull(ctx context.Context) error {
 	if err := loadSigning(a); err != nil {
 		return err
 	}
-	if err := prepareStage(a); err != nil {
+	if err := prepareStage(a, ctx); err != nil {
 		return err
 	}
 	if err := fetchTools(a, ctx); err != nil {
@@ -485,7 +519,7 @@ func (a *App) RunSmoke(ctx context.Context, maxOK int) (ok int, err error) {
 	if err := loadSigning(a); err != nil {
 		return 0, err
 	}
-	if err := prepareStage(a); err != nil {
+	if err := prepareStage(a, ctx); err != nil {
 		return 0, err
 	}
 	if err := fetchTools(a, ctx); err != nil {

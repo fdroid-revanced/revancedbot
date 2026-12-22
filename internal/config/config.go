@@ -12,6 +12,10 @@ import (
 	"github.com/spf13/viper"
 )
 
+// DefaultMaxAPKSizeMB caps one patched APK at 100 MB decimal (100_000_000
+// bytes), safely below GitHub's 100 MiB per-file limit.
+const DefaultMaxAPKSizeMB = 100
+
 // Config is loaded from REPO/revancedbot.yaml (authority) plus env/flags.
 type Config struct {
 	Repo  string // absolute F-Droid root
@@ -23,6 +27,8 @@ type Config struct {
 	DownloaderOrder []string
 	BrowserCDPURL   string
 	LogLevel        string
+	// MaxAPKSizeMB caps one patched APK. Omitted → DefaultMaxAPKSizeMB; <= 0 disables.
+	MaxAPKSizeMB int
 
 	// Optional pool overrides. Zero means "use workspaced DefaultLimits for that pool".
 	PoolIO       int
@@ -103,6 +109,7 @@ func LoadFromRepo(repo, cacheFlag, cfgFile string) (*Config, error) {
 	v.SetDefault("repo_description", "ReVanced-patched apps (simple binary repository).")
 	// Empty = CLI/pipeline use download.DefaultOrder (aptoide, apkpure, apkmirror).
 	v.SetDefault("log_level", "info")
+	v.SetDefault("max_apk_size_mb", DefaultMaxAPKSizeMB)
 
 	if cfgFile != "" {
 		v.SetConfigFile(cfgFile)
@@ -129,6 +136,7 @@ func LoadFromRepo(repo, cacheFlag, cfgFile string) (*Config, error) {
 		PoolCPU      int    `mapstructure:"pool_cpu"`
 		PoolInternet int    `mapstructure:"pool_internet"`
 		LogLevel     string `mapstructure:"log_level"`
+		MaxAPKSizeMB int    `mapstructure:"max_apk_size_mb"`
 		Browser      struct {
 			CDPURL string `mapstructure:"cdp_url"`
 		} `mapstructure:"browser"`
@@ -150,6 +158,7 @@ func LoadFromRepo(repo, cacheFlag, cfgFile string) (*Config, error) {
 		PoolCPU:         raw.PoolCPU,
 		PoolInternet:    raw.PoolInternet,
 		LogLevel:        raw.LogLevel,
+		MaxAPKSizeMB:    raw.MaxAPKSizeMB,
 		BrowserCDPURL:   raw.CDPURL,
 	}
 	if cfg.BrowserCDPURL == "" {
@@ -161,6 +170,18 @@ func LoadFromRepo(repo, cacheFlag, cfgFile string) (*Config, error) {
 	cfg.SigningBlob = firstNonEmpty(os.Getenv("REVANCEDBOT_SIGNING"), os.Getenv("REVANCEDBOT_SIGNING_BLOB"))
 	cfg.GitHubToken = firstNonEmpty(os.Getenv("GITHUB_TOKEN"), os.Getenv("REVANCEDBOT_GITHUB_TOKEN"))
 	return cfg, nil
+}
+
+// MaxAPKSizeBytes is the patched-APK size cap in bytes. A nil Config uses
+// the default; a loaded Config with max_apk_size_mb <= 0 disables the cap.
+func (c *Config) MaxAPKSizeBytes() int64 {
+	if c == nil {
+		return int64(DefaultMaxAPKSizeMB) * 1_000_000
+	}
+	if c.MaxAPKSizeMB <= 0 {
+		return 0
+	}
+	return int64(c.MaxAPKSizeMB) * 1_000_000
 }
 
 // LogLevelOrDefault returns AuthorityDoc log_level, or info if c is nil or the field is empty.
